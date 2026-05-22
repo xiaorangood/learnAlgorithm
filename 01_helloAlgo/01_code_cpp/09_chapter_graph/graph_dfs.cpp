@@ -1,0 +1,208 @@
+#ifdef _WIN32
+#include <windows.h>
+#endif
+#include <iostream>
+#include <vector>
+#include <queue>
+#include <unordered_set>
+#include <unordered_map>
+using namespace std;
+
+/* 顶点类 */
+struct Vertex
+{
+    int val;
+    Vertex(int x) : val(x) {}
+};
+
+/* 输入值列表 vals ，返回顶点列表 vets */
+vector<Vertex *> valsToVets(vector<int> vals)
+{
+    vector<Vertex *> vets;
+    for (int val : vals)
+    {
+        vets.push_back(new Vertex(val));
+    }
+    return vets;
+}
+
+/* 输入顶点列表 vets ，返回值列表 vals */
+vector<int> vetsToVals(vector<Vertex *> vets)
+{
+    vector<int> vals;
+    for (Vertex *vet : vets)
+    {
+        vals.push_back(vet->val);
+    }
+    return vals;
+}
+
+void printVector(vector<int> vec)
+{
+    bool firstElement = true;
+    cout << "[";
+    for (const auto &value : vec)
+    {
+        if (firstElement)
+        {
+            firstElement = false;
+        }
+        else
+        {
+            cout << ", ";
+        }
+        cout << value;
+    }
+    cout << "]" << endl;
+}
+
+/* 基于邻接表实现的无向图类 */
+class GraphAdjList
+{
+public:
+    // 邻接表，key：顶点，value：该顶点的所有邻接顶点
+    unordered_map<Vertex *, vector<Vertex *>> adjList;
+
+    /* 在 vector 中删除指定节点 */
+    void remove(vector<Vertex *> &vec, Vertex *vet)
+    {
+        for (int i = 0; i < vec.size(); i++)
+        {
+            if (vec[i] == vet)
+            {
+                vec.erase(vec.begin() + i);
+                break;
+            }
+        }
+    }
+
+    /* 构造方法 */
+    GraphAdjList(const vector<vector<Vertex *>> &edges)
+    {
+        // 添加所有顶点和边
+        for (const vector<Vertex *> &edge : edges)
+        {
+            addVertex(edge[0]);
+            addVertex(edge[1]);
+            addEdge(edge[0], edge[1]);
+        }
+    }
+
+    /* 获取顶点数量 */
+    int size()
+    {
+        return adjList.size();
+    }
+
+    /* 添加边 */
+    void addEdge(Vertex *vet1, Vertex *vet2)
+    {
+        if (!adjList.count(vet1) || !adjList.count(vet2) || vet1 == vet2)
+            throw invalid_argument("不存在顶点");
+        // 添加边 vet1 - vet2
+        adjList[vet1].push_back(vet2);
+        adjList[vet2].push_back(vet1);
+    }
+
+    /* 删除边 */
+    void removeEdge(Vertex *vet1, Vertex *vet2)
+    {
+        if (!adjList.count(vet1) || !adjList.count(vet2) || vet1 == vet2)
+            throw invalid_argument("不存在顶点");
+        // 删除边 vet1 - vet2
+        remove(adjList[vet1], vet2);
+        remove(adjList[vet2], vet1);
+    }
+
+    /* 添加顶点 */
+    void addVertex(Vertex *vet)
+    {
+        if (adjList.count(vet))
+            return;
+        // 在邻接表中添加一个新链表
+        adjList[vet] = vector<Vertex *>();
+    }
+
+    /* 删除顶点 */
+    void removeVertex(Vertex *vet)
+    {
+        if (!adjList.count(vet))
+            throw invalid_argument("不存在顶点");
+        // 在邻接表中删除顶点 vet 对应的链表
+        adjList.erase(vet);
+        // 遍历其他顶点的链表，删除所有包含 vet 的边
+        for (auto &adj : adjList)
+        {
+            remove(adj.second, vet);
+        }
+    }
+
+    /* 打印邻接表 */
+    void print()
+    {
+        cout << "邻接表 =" << endl;
+        for (auto &adj : adjList)
+        {
+            const auto &key = adj.first;
+            const auto &vec = adj.second;
+            cout << key->val << ": ";
+            printVector(vetsToVals(vec));
+        }
+    }
+};
+
+/* 深度优先遍历辅助函数 */
+void dfs(GraphAdjList &graph, unordered_set<Vertex *> &visited, vector<Vertex *> &res, Vertex *vet)
+{
+    res.push_back(vet);   // 记录访问顶点
+    visited.emplace(vet); // 标记该顶点已被访问
+    // 遍历该顶点的所有邻接顶点
+    for (Vertex *adjVet : graph.adjList[vet])
+    {
+        if (visited.count(adjVet))
+            continue; // 跳过已被访问的顶点
+        // 递归访问邻接顶点
+        dfs(graph, visited, res, adjVet);
+    }
+}
+
+/* 深度优先遍历 */
+// 使用邻接表来表示图，以便获取指定顶点的所有邻接顶点
+vector<Vertex *> graphDFS(GraphAdjList &graph, Vertex *startVet)
+{
+    // 顶点遍历序列
+    vector<Vertex *> res;
+    // 哈希集合，用于记录已被访问过的顶点
+    unordered_set<Vertex *> visited;
+    dfs(graph, visited, res, startVet);
+    return res;
+}
+
+int main()
+{
+#ifdef _WIN32
+    // 设置控制台输出编码为 UTF-8，以正确显示中文
+    // #define CP_UTF8 65001
+    SetConsoleOutputCP(CP_UTF8);
+#endif
+
+    /* 初始化无向图 */
+    vector<Vertex *> v = valsToVets(vector<int>{0, 1, 2, 3, 4, 5, 6});
+    vector<vector<Vertex *>> edges = {{v[0], v[1]}, {v[0], v[3]}, {v[1], v[2]}, {v[2], v[5]}, {v[4], v[5]}, {v[5], v[6]}};
+    GraphAdjList graph(edges);
+    cout << "\n初始化后，图为" << endl;
+    graph.print();
+
+    /* 深度优先遍历 */
+    vector<Vertex *> res = graphDFS(graph, v[0]);
+    cout << "\n深度优先遍历（DFS）顶点序列为" << endl;
+    printVector(vetsToVals(res));
+
+    // 释放内存
+    for (Vertex *vet : v)
+    {
+        delete vet;
+    }
+
+    return 0;
+}
